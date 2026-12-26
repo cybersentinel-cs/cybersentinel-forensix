@@ -81,3 +81,51 @@ def test_cli_module_entrypoint(monkeypatch):
     with pytest.raises(SystemExit) as exc_info:
         runpy.run_module("cybersentinel_forensix.__main__", run_name="__main__")
     assert exc_info.value.code == 8
+
+
+
+def test_cli_timeline_json_to_stdout(monkeypatch, tmp_path, capsys):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "sample.txt").write_text("content")
+    manifest = tmp_path / "case.json"
+    manifest.write_text(json.dumps(
+        __import__("cybersentinel_forensix.core", fromlist=["collect_case"])
+        .collect_case(root, "CASE-JSON", "Analyst").to_dict()
+    ))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-forensix", "timeline", "--manifest", str(manifest), "--format", "json"],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)[0]["path"] == "sample.txt"
+
+
+def test_cli_reports_timeline_write_error(monkeypatch, tmp_path, capsys):
+    from pathlib import Path
+
+    manifest = tmp_path / "case.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "files": []}))
+
+    def fail_write(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", fail_write)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "timeline", "--manifest", str(manifest),
+            "--output", str(tmp_path / "timeline.json"),
+        ],
+    )
+    assert main() == 2
+    assert "disk full" in capsys.readouterr().err
+
+
+def test_cli_direct_module_entrypoint(monkeypatch):
+    import runpy
+
+    monkeypatch.setattr("cybersentinel_forensix.cli.main", lambda: 9)
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_module("cybersentinel_forensix.cli", run_name="__main__")
+    assert exc_info.value.code == 9
