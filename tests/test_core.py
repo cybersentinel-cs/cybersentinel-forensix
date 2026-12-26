@@ -289,3 +289,11 @@ def test_load_manifest_reports_missing_and_malformed_files(tmp_path):
 def test_verify_case_rejects_missing_target(tmp_path):
     with pytest.raises(ForensicError, match="Invalid evidence target"):
         verify_case(tmp_path / "missing", {"files": [], "case_id": "CASE"})
+
+
+
+def test_collect_file_rejects_non_regular_path(tmp_path):
+    directory = tmp_path / "directory"
+    directory.mkdir()
+    with pytest.raises(ForensicError, match="Not a regular evidence file"):
+        _collect_file(tmp_path, directory)
