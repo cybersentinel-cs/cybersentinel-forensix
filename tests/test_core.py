@@ -4,6 +4,8 @@ import pytest
 
 from cybersentinel_forensix.core import (
     ForensicError,
+    _collect_file,
+    _enumerate_files,
     build_timeline,
     collect_case,
     detect_file_type,
@@ -155,3 +157,130 @@ def test_collection_does_not_modify_evidence(tmp_path):
     before = sample.read_bytes()
     collect_case(root, "CASE-READONLY", "Analyst")
     assert sample.read_bytes() == before
+
+
+
+def test_enumerate_files_rejects_missing_and_symlink_targets(tmp_path):
+    with pytest.raises(ForensicError, match="does not exist"):
+        _enumerate_files(tmp_path / "missing")
+    target = tmp_path / "target.txt"
+    target.write_text("data")
+    link = tmp_path / "link.txt"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symbolic links are not available.")
+    with pytest.raises(ForensicError, match="symbolic link"):
+        _enumerate_files(link)
+
+
+def test_enumerate_files_rejects_special_files(tmp_path):
+    import os
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("FIFO files are not supported.")
+    fifo = tmp_path / "pipe"
+    os.mkfifo(fifo)
+    with pytest.raises(ForensicError, match="regular file or directory"):
+        _enumerate_files(fifo)
+
+
+def test_collect_single_file_target(tmp_path):
+    sample = tmp_path / "single.txt"
+    sample.write_text("evidence")
+    manifest = collect_case(sample, "CASE-SINGLE", "Analyst")
+    assert len(manifest.files) == 1
+    assert manifest.files[0].path == "single.txt"
+
+
+def test_collect_file_wraps_read_error(monkeypatch, tmp_path):
+    sample = tmp_path / "unreadable.txt"
+    sample.write_text("evidence")
+
+    def fail_open(*_args, **_kwargs):
+        raise OSError("read denied")
+
+    monkeypatch.setattr(type(sample), "open", fail_open)
+    with pytest.raises(ForensicError, match="read denied"):
+        _collect_file(tmp_path, sample)
+
+
+def test_collect_file_detects_change_during_read(monkeypatch, tmp_path):
+    sample = tmp_path / "changing.txt"
+    sample.write_text("before")
+    original_open = type(sample).open
+
+    class MutatingReader:
+        def __init__(self, handle):
+            self.handle = handle
+            self.mutated = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self.handle.close()
+
+        def read(self, size):
+            chunk = self.handle.read(size)
+            if chunk and not self.mutated:
+                self.mutated = True
+                with original_open(sample, "wb") as writer:
+                    writer.write(b"changed while collecting")
+            return chunk
+
+    def open_with_mutation(path, *args, **kwargs):
+        return MutatingReader(original_open(path, *args, **kwargs))
+
+    monkeypatch.setattr(type(sample), "open", open_with_mutation)
+    with pytest.raises(ForensicError, match="changed during collection"):
+        _collect_file(tmp_path, sample)
+
+
+def test_write_manifest_cleans_temporary_file_on_replace_error(monkeypatch, tmp_path):
+    import cybersentinel_forensix.core as core
+
+    root = tmp_path / "evidence"
+    root.mkdir()
+    manifest = collect_case(root, "CASE-WRITE", "Analyst")
+    destination = tmp_path / "case.json"
+
+    def fail_replace(*_args):
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(core.os, "replace", fail_replace)
+    with pytest.raises(ForensicError, match="replace failed"):
+        write_manifest(destination, manifest)
+    assert list(tmp_path.glob(".case.json.*.tmp")) == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"schema_version": 1, "files": "not-a-list"},
+        {"schema_version": 1, "files": ["not-an-object"]},
+        {"schema_version": 1, "files": [{"path": "", "sha256": "a" * 64, "size_bytes": 1}]},
+        {"schema_version": 1, "files": [{"path": "a", "sha256": "bad", "size_bytes": 1}]},
+        {"schema_version": 1, "files": [{"path": "a", "sha256": "a" * 64, "size_bytes": True}]},
+        {"schema_version": 1, "files": [{"path": "folder\\\\file", "sha256": "a" * 64, "size_bytes": 1}]},
+    ],
+)
+def test_load_manifest_rejects_invalid_file_records(tmp_path, payload):
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ForensicError):
+        load_manifest(path)
+
+
+def test_load_manifest_reports_missing_and_malformed_files(tmp_path):
+    with pytest.raises(ForensicError, match="Unable to read"):
+        load_manifest(tmp_path / "missing.json")
+    path = tmp_path / "broken.json"
+    path.write_text("{broken")
+    with pytest.raises(ForensicError, match="Unable to read"):
+        load_manifest(path)
+
+
+def test_verify_case_rejects_missing_target(tmp_path):
+    with pytest.raises(ForensicError, match="Invalid evidence target"):
+        verify_case(tmp_path / "missing", {"files": [], "case_id": "CASE"})
