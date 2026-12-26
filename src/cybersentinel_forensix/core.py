@@ -54,6 +54,10 @@ def _enumerate_files(target: Path, exclude_path: Path | None = None) -> list[Pat
                 continue
             if item.is_file():
                 candidates.append(item)
+                if len(candidates) > MAX_FILES:
+                    raise ForensicError(
+                        f"Evidence target exceeds the {MAX_FILES}-file limit."
+                    )
     else:
         raise ForensicError("Evidence target must be a regular file or directory.")
 
@@ -125,6 +129,8 @@ def collect_case(
         raise ForensicError(f"Invalid evidence target: {target}")
     target = target.resolve()
     exclude = Path(exclude_path).resolve(strict=False) if exclude_path else None
+    if target.is_file() and exclude == target:
+        raise ForensicError("The manifest path cannot overwrite the evidence file.")
     files = _enumerate_files(target, exclude)
     records = [_collect_file(target, item) for item in files]
     return CaseManifest(
