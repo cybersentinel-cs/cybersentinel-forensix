@@ -110,3 +110,48 @@ def test_reject_symlink_target(tmp_path):
         pytest.skip("Symbolic links are not available.")
     with pytest.raises(ForensicError):
         collect_case(link, "CASE-006", "Analyst")
+
+
+
+def test_skip_symlink_files_inside_evidence_directory(tmp_path):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    target = root / "real.txt"
+    target.write_text("evidence")
+    link = root / "link.txt"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symbolic links are not available.")
+    manifest = collect_case(root, "CASE-SYMLINK", "Analyst")
+    assert [item.path for item in manifest.files] == ["real.txt"]
+
+
+def test_reject_manifest_path_equal_to_single_evidence_file(tmp_path):
+    target = tmp_path / "important.bin"
+    target.write_bytes(b"original evidence")
+    with pytest.raises(ForensicError, match="cannot overwrite"):
+        collect_case(target, "CASE-OVERWRITE", "Analyst", exclude_path=target)
+    assert target.read_bytes() == b"original evidence"
+
+
+def test_enforce_file_count_limit_during_traversal(monkeypatch, tmp_path):
+    import cybersentinel_forensix.core as core
+
+    root = tmp_path / "many"
+    root.mkdir()
+    (root / "one.txt").write_text("1")
+    (root / "two.txt").write_text("2")
+    monkeypatch.setattr(core, "MAX_FILES", 1)
+    with pytest.raises(ForensicError, match="file limit"):
+        collect_case(root, "CASE-LIMIT", "Analyst")
+
+
+def test_collection_does_not_modify_evidence(tmp_path):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    sample = root / "note.txt"
+    sample.write_bytes(b"do not modify")
+    before = sample.read_bytes()
+    collect_case(root, "CASE-READONLY", "Analyst")
+    assert sample.read_bytes() == before
