@@ -3,6 +3,7 @@ import json
 import pytest
 
 from cybersentinel_forensix.cli import main
+from cybersentinel_forensix.core import collect_case
 
 
 def test_cli_collect_verify_and_timeline(monkeypatch, tmp_path, capsys):
@@ -89,10 +90,9 @@ def test_cli_timeline_json_to_stdout(monkeypatch, tmp_path, capsys):
     root.mkdir()
     (root / "sample.txt").write_text("content")
     manifest = tmp_path / "case.json"
-    manifest.write_text(json.dumps(
-        __import__("cybersentinel_forensix.core", fromlist=["collect_case"])
-        .collect_case(root, "CASE-JSON", "Analyst").to_dict()
-    ))
+    manifest.write_text(
+        json.dumps(collect_case(root, "CASE-JSON", "Analyst").to_dict())
+    )
     monkeypatch.setattr(
         "sys.argv",
         ["cs-forensix", "timeline", "--manifest", str(manifest), "--format", "json"],
