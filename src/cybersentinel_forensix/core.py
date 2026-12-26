@@ -66,8 +66,6 @@ def _enumerate_files(target: Path, exclude_path: Path | None = None) -> list[Pat
         item for item in candidates
         if excluded is None or item.resolve(strict=False) != excluded
     ]
-    if len(files) > MAX_FILES:
-        raise ForensicError(f"Evidence target exceeds the {MAX_FILES}-file limit.")
     return sorted(files, key=lambda item: item.as_posix())
 
 
