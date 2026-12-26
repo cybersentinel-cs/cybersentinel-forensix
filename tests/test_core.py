@@ -262,7 +262,12 @@ def test_write_manifest_cleans_temporary_file_on_replace_error(monkeypatch, tmp_
         {"schema_version": 1, "files": [{"path": "", "sha256": "a" * 64, "size_bytes": 1}]},
         {"schema_version": 1, "files": [{"path": "a", "sha256": "bad", "size_bytes": 1}]},
         {"schema_version": 1, "files": [{"path": "a", "sha256": "a" * 64, "size_bytes": True}]},
-        {"schema_version": 1, "files": [{"path": "folder\\\\file", "sha256": "a" * 64, "size_bytes": 1}]},
+        {
+            "schema_version": 1,
+            "files": [
+                {"path": "folder\\\\file", "sha256": "a" * 64, "size_bytes": 1}
+            ],
+        },
     ],
 )
 def test_load_manifest_rejects_invalid_file_records(tmp_path, payload):
