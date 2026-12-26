@@ -122,10 +122,15 @@ def test_cli_reports_timeline_write_error(monkeypatch, tmp_path, capsys):
     assert "disk full" in capsys.readouterr().err
 
 
-def test_cli_direct_module_entrypoint(monkeypatch):
+def test_cli_direct_module_entrypoint(monkeypatch, tmp_path):
     import runpy
 
-    monkeypatch.setattr("cybersentinel_forensix.cli.main", lambda: 9)
+    manifest = tmp_path / "case.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "files": []}))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-forensix", "timeline", "--manifest", str(manifest)],
+    )
     with pytest.raises(SystemExit) as exc_info:
         runpy.run_module("cybersentinel_forensix.cli", run_name="__main__")
-    assert exc_info.value.code == 9
+    assert exc_info.value.code == 0
