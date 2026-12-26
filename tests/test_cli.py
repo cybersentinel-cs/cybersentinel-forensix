@@ -1,0 +1,83 @@
+import json
+
+import pytest
+
+from cybersentinel_forensix.cli import main
+
+
+def test_cli_collect_verify_and_timeline(monkeypatch, tmp_path, capsys):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "note.txt").write_text("evidence")
+    manifest = tmp_path / "case.json"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "collect", str(root), "--case-id", "CASE-CLI",
+            "--operator", "Analyst", "--output", str(manifest),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["files"] == 1
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-forensix", "verify", str(root), "--manifest", str(manifest)],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "verified"
+
+    output = tmp_path / "timeline.csv"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "timeline", "--manifest", str(manifest),
+            "--format", "csv", "--output", str(output),
+        ],
+    )
+    assert main() == 0
+    assert "note.txt" in output.read_text()
+
+
+def test_cli_returns_one_when_evidence_changes(monkeypatch, tmp_path, capsys):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    sample = root / "file.txt"
+    sample.write_text("before")
+    manifest = tmp_path / "case.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "collect", str(root), "--case-id", "CASE-CHG",
+            "--operator", "Analyst", "--output", str(manifest),
+        ],
+    )
+    assert main() == 0
+    capsys.readouterr()
+    sample.write_text("after")
+    monkeypatch.setattr(
+        "sys.argv", ["cs-forensix", "verify", str(root), "--manifest", str(manifest)]
+    )
+    assert main() == 1
+    assert json.loads(capsys.readouterr().out)["modified"] == ["file.txt"]
+
+
+def test_cli_reports_invalid_manifest(monkeypatch, tmp_path, capsys):
+    manifest = tmp_path / "bad.json"
+    manifest.write_text("{}")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-forensix", "timeline", "--manifest", str(manifest)],
+    )
+    assert main() == 2
+    assert "Error:" in capsys.readouterr().err
+
+
+def test_cli_module_entrypoint(monkeypatch):
+    import runpy
+
+    monkeypatch.setattr("cybersentinel_forensix.cli.main", lambda: 8)
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_module("cybersentinel_forensix.__main__", run_name="__main__")
+    assert exc_info.value.code == 8
