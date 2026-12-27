@@ -5,6 +5,9 @@ All notable changes to CyberSentinel ForensiX are documented here.
 ## [Unreleased]
 
 ### Added
+- Opt-in normalized suite integration report export from evidence collection, including relative artifact references and SHA-256 digests.
+
+### Added
 - HMAC-SHA256 manifest signing and verification with externally managed key files.
 - Documentation for generating a random 256-bit key with restrictive file permissions and transferring it securely.
 - Signature sidecars that bind the exact manifest bytes and refuse to overwrite existing outputs.
