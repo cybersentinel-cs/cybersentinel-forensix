@@ -164,3 +164,50 @@ def test_cli_sign_and_verify_manifest(monkeypatch, tmp_path, capsys):
     )
     assert main() == 0
     assert json.loads(capsys.readouterr().out)["status"] == "verified"
+
+
+
+def test_cli_sign_and_verify_custody_log(monkeypatch, tmp_path, capsys):
+    log = tmp_path / "custody.jsonl"
+    key = tmp_path / "hmac.key"
+    key.write_bytes(b"S" * 32)
+    signature = tmp_path / "custody.sig.json"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-forensix", "custody", "init", "--output", str(log)],
+    )
+    assert main() == 0
+    capsys.readouterr()
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "custody", "add", "--log", str(log),
+            "--case-id", "CASE-LOG", "--actor", "Analyst",
+            "--action", "collection", "--item", "disk-01",
+        ],
+    )
+    assert main() == 0
+    capsys.readouterr()
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "custody", "sign-log", "--log", str(log),
+            "--key", str(key), "--output", str(signature),
+        ],
+    )
+    assert main() == 0
+    signed = json.loads(capsys.readouterr().out)
+    assert signed["status"] == "signed"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "custody", "verify-log-signature", "--log", str(log),
+            "--key", str(key), "--signature", str(signature),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "verified"
