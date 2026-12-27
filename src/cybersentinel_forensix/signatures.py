@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from cybersentinel_forensix.core import ForensicError
+from cybersentinel_forensix.custody import verify_custody_log
 
 SCHEMA_VERSION = 1
 ALGORITHM = "HMAC-SHA256"
@@ -152,6 +153,7 @@ def sign_custody_log(
     log_path: str | Path, key_path: str | Path, signature_path: str | Path
 ) -> dict[str, str | int]:
     """Sign exact custody-log bytes and create a new JSON signature sidecar."""
+    verify_custody_log(log_path)
     log_bytes = _read_regular_file(log_path, "Custody log")
     key = _load_key(key_path)
     payload: dict[str, str | int] = {
