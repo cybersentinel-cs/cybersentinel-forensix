@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _render_timeline(records: list[dict], output_format: str) -> str:
     if output_format == "json":
-        return json.dumps(records, indent=2, ensure_ascii=False) + "\\n"
+        return json.dumps(records, indent=2, ensure_ascii=False) + "\n"
     output = io.StringIO(newline="")
     fields = ("path", "mtime_utc", "ctime_utc", "size_bytes", "sha256", "detected_type")
     writer = csv.DictWriter(output, fieldnames=fields)
@@ -107,7 +107,7 @@ def main() -> int:
         if args.command == "custody":
             if args.custody_command == "init":
                 initialize_custody_log(args.output)
-                rendered = json.dumps({"status": "initialized", "log": str(args.output)}) + "\\n"
+                rendered = json.dumps({"status": "initialized", "log": str(args.output)}) + "\n"
                 sys.stdout.write(rendered)
                 return 0
             if args.custody_command == "add":
@@ -119,7 +119,7 @@ def main() -> int:
                     "status": "appended",
                     "sequence": event["sequence"],
                     "event_hash": event["event_hash"],
-                }, indent=2) + "\\n")
+                }, indent=2) + "\n")
                 return 0
             if args.custody_command == "sign":
                 result = sign_manifest(args.manifest, args.key, args.output)
@@ -128,16 +128,16 @@ def main() -> int:
                     "algorithm": result["algorithm"],
                     "manifest_sha256": result["manifest_sha256"],
                     "signature_file": str(args.output),
-                }, indent=2) + "\\n")
+                }, indent=2) + "\n")
                 return 0
             if args.custody_command == "verify-signature":
                 result = verify_manifest_signature(
                     args.manifest, args.key, args.signature
                 )
-                sys.stdout.write(json.dumps(result, indent=2) + "\\n")
+                sys.stdout.write(json.dumps(result, indent=2) + "\n")
                 return 0
             result = verify_custody_log(args.log)
-            sys.stdout.write(json.dumps(result, indent=2) + "\\n")
+            sys.stdout.write(json.dumps(result, indent=2) + "\n")
             return 0
         if args.command == "collect":
             manifest = collect_case(
@@ -154,13 +154,13 @@ def main() -> int:
                 "manifest": str(args.output),
                 "files": len(manifest.files),
             }
-            rendered = json.dumps(result, indent=2) + "\\n"
+            rendered = json.dumps(result, indent=2) + "\n"
             sys.stdout.write(rendered)
             return 0
         manifest = load_manifest(args.manifest)
         if args.command == "verify":
             result = verify_case(args.target, manifest, exclude_path=args.manifest)
-            sys.stdout.write(json.dumps(result, indent=2) + "\\n")
+            sys.stdout.write(json.dumps(result, indent=2) + "\n")
             return 0 if result["status"] == "verified" else 1
         records = build_timeline(manifest)
         rendered = _render_timeline(records, args.format)
