@@ -211,3 +211,31 @@ def test_cli_sign_and_verify_custody_log(monkeypatch, tmp_path, capsys):
     )
     assert main() == 0
     assert json.loads(capsys.readouterr().out)["status"] == "verified"
+
+
+def test_cli_collect_writes_normalized_integration_report(monkeypatch, tmp_path, capsys):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "sample.txt").write_text("forensic evidence")
+    manifest = tmp_path / "case.json"
+    integration = tmp_path / "integration.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "collect", str(root),
+            "--case-id", "CASE-INTEGRATION",
+            "--operator", "Analyst",
+            "--output", str(manifest),
+            "--integration-output", str(integration),
+        ],
+    )
+    assert main() == 0
+    capsys.readouterr()
+    report = json.loads(integration.read_text())
+    assert report["schema_version"] == "1.0"
+    assert report["report_type"] == "digital_forensics"
+    assert report["case_id"] == "CASE-INTEGRATION"
+    assert report["summary"]["file_count"] == 1
+    assert report["artifacts"][0]["reference"] == "sample.txt"
+    assert report["artifacts"][0]["role"] == "evidence"
+    assert "source_root" not in report["data"]
