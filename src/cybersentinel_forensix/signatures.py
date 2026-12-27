@@ -65,7 +65,7 @@ def sign_manifest(
             destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
         )
         try:
-            encoded = (_canonical_bytes(document) + b"\\n")
+            encoded = (_canonical_bytes(document) + b"\n")
             written = os.write(descriptor, encoded)
             if written != len(encoded):
                 raise OSError("Incomplete signature file write.")
