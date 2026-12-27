@@ -33,7 +33,11 @@ class CaseManifest:
     version: str = "0.1.0"
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        payload = asdict(self)
+        payload["report_schema_version"] = "1.0"
+        payload["report_type"] = "digital_forensics"
+        payload["generated_at"] = self.collection_time
+        return payload
 
 
 def utc_timestamp(epoch_seconds: float) -> str:
