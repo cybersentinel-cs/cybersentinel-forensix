@@ -8,11 +8,6 @@ import sys
 from pathlib import Path
 
 from cybersentinel_forensix import __version__
-from cybersentinel_forensix.custody import (
-    append_custody_event,
-    initialize_custody_log,
-    verify_custody_log,
-)
 from cybersentinel_forensix.core import (
     ForensicError,
     build_timeline,
@@ -20,6 +15,11 @@ from cybersentinel_forensix.core import (
     load_manifest,
     verify_case,
     write_manifest,
+)
+from cybersentinel_forensix.custody import (
+    append_custody_event,
+    initialize_custody_log,
+    verify_custody_log,
 )
 
 
@@ -91,7 +91,8 @@ def main() -> int:
         if args.command == "custody":
             if args.custody_command == "init":
                 initialize_custody_log(args.output)
-                sys.stdout.write(json.dumps({"status": "initialized", "log": str(args.output)}) + "\\n")
+                rendered = json.dumps({"status": "initialized", "log": str(args.output)}) + "\\n"
+                sys.stdout.write(rendered)
                 return 0
             if args.custody_command == "add":
                 details = json.loads(args.details)
