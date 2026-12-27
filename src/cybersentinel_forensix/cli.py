@@ -157,7 +157,7 @@ def main() -> int:
                 result = verify_custody_log_signature(
                     args.log, args.key, args.signature
                 )
-                sys.stdout.write(json.dumps(result, indent=2) + "\\n")
+                sys.stdout.write(json.dumps(result, indent=2) + "\n")
                 return 0
             if args.custody_command == "sign":
                 result = sign_manifest(args.manifest, args.key, args.output)
