@@ -34,6 +34,40 @@ def _read_regular_file(path_value: str | Path, label: str) -> bytes:
         raise ForensicError(f"Unable to read {label.lower()}: {exc}") from exc
 
 
+def _write_new_file(path_value: str | Path, content: bytes, label: str) -> None:
+    destination = Path(path_value)
+    if destination.is_symlink():
+        raise ForensicError(f"{label} output must not be a symbolic link.")
+    descriptor = None
+    created = False
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(
+            destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+        )
+        created = True
+        remaining = memoryview(content)
+        while remaining:
+            written = os.write(descriptor, remaining)
+            if written <= 0:
+                raise OSError("Incomplete file write.")
+            remaining = remaining[written:]
+        os.fsync(descriptor)
+    except FileExistsError as exc:
+        raise ForensicError(f"{label} output already exists: {destination}") from exc
+    except OSError as exc:
+        raise ForensicError(f"Unable to write {label.lower()} output: {exc}") from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        if created and destination.exists():
+            try:
+                if destination.stat().st_size != len(content):
+                    destination.unlink()
+            except OSError:
+                pass
+
+
 def _load_key(path_value: str | Path) -> bytes:
     key = _read_regular_file(path_value, "HMAC key file")
     if len(key) < MINIMUM_KEY_BYTES:
@@ -56,26 +90,7 @@ def sign_manifest(
     }
     signature = hmac.new(key, _canonical_bytes(payload), hashlib.sha256).hexdigest()
     document = {**payload, "signature": signature}
-    destination = Path(signature_path)
-    if destination.is_symlink():
-        raise ForensicError("Signature output must not be a symbolic link.")
-    try:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        descriptor = os.open(
-            destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
-        )
-        try:
-            encoded = (_canonical_bytes(document) + b"\n")
-            written = os.write(descriptor, encoded)
-            if written != len(encoded):
-                raise OSError("Incomplete signature file write.")
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-    except FileExistsError as exc:
-        raise ForensicError(f"Signature output already exists: {destination}") from exc
-    except OSError as exc:
-        raise ForensicError(f"Unable to write signature file: {exc}") from exc
+    _write_new_file(signature_path, _canonical_bytes(document) + b"\n", "Signature")
     return document
 
 
@@ -92,14 +107,28 @@ def verify_manifest_signature(
         raise ForensicError("Signature file is not valid UTF-8 JSON.") from exc
     if not isinstance(document, dict):
         raise ForensicError("Signature document must be a JSON object.")
-    if document.get("schema_version") != SCHEMA_VERSION:
+    if set(document) != {
+        "schema_version", "algorithm", "manifest_sha256", "signature"
+    }:
+        raise ForensicError("Signature document has missing or unsupported fields.")
+    if type(document.get("schema_version")) is not int or document["schema_version"] != SCHEMA_VERSION:
         raise ForensicError("Unsupported signature schema version.")
     if document.get("algorithm") != ALGORITHM:
         raise ForensicError("Unsupported signature algorithm.")
     supplied_digest = document.get("manifest_sha256")
     supplied_signature = document.get("signature")
-    if not isinstance(supplied_digest, str) or not isinstance(supplied_signature, str):
-        raise ForensicError("Signature document is missing required fields.")
+    if (
+        not isinstance(supplied_digest, str)
+        or len(supplied_digest) != 64
+        or not isinstance(supplied_signature, str)
+        or len(supplied_signature) != 64
+    ):
+        raise ForensicError("Signature document is missing valid digest or signature fields.")
+    try:
+        bytes.fromhex(supplied_digest)
+        bytes.fromhex(supplied_signature)
+    except ValueError as exc:
+        raise ForensicError("Signature digest and value must be hexadecimal.") from exc
 
     actual_digest = hashlib.sha256(manifest).hexdigest()
     if not hmac.compare_digest(actual_digest, supplied_digest):
