@@ -309,4 +309,5 @@ def test_case_manifest_uses_common_cybersentinel_envelope():
     assert payload["report_schema_version"] == "1.0"
     assert payload["report_type"] == "digital_forensics"
     assert payload["tool"] == "CyberSentinel ForensiX"
-    assert payload["generated_at"] != payload["collection_time"] or payload["generated_at"]
+    assert payload["generated_at"]
+    assert payload["collection_time"] == "2026-01-01T00:00:00+00:00"
