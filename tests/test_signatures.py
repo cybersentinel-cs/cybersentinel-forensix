@@ -3,7 +3,13 @@ import json
 import pytest
 
 from cybersentinel_forensix.core import ForensicError
-from cybersentinel_forensix.signatures import sign_manifest, verify_manifest_signature
+from cybersentinel_forensix.custody import append_custody_event, initialize_custody_log
+from cybersentinel_forensix.signatures import (
+    sign_custody_log,
+    sign_manifest,
+    verify_custody_log_signature,
+    verify_manifest_signature,
+)
 
 
 def _fixture(tmp_path):
@@ -104,3 +110,40 @@ def test_reject_symlink_key(tmp_path):
         pytest.skip("Symbolic links are not available.")
     with pytest.raises(ForensicError, match="regular file"):
         sign_manifest(manifest, link, signature)
+
+
+
+def test_sign_and_verify_custody_log(tmp_path):
+    log = tmp_path / "custody.jsonl"
+    initialize_custody_log(log)
+    append_custody_event(log, "CASE-1", "Analyst", "collection", "disk-01")
+    key = tmp_path / "secret.key"
+    key.write_bytes(b"K" * 32)
+    signature = tmp_path / "custody.sig.json"
+    signed = sign_custody_log(log, key, signature)
+    assert signed["algorithm"] == "HMAC-SHA256"
+    assert verify_custody_log_signature(log, key, signature)["status"] == "verified"
+
+
+def test_custody_signature_detects_log_modification(tmp_path):
+    log = tmp_path / "custody.jsonl"
+    initialize_custody_log(log)
+    append_custody_event(log, "CASE-1", "Analyst", "collection", "disk-01")
+    key = tmp_path / "secret.key"
+    key.write_bytes(b"K" * 32)
+    signature = tmp_path / "custody.sig.json"
+    sign_custody_log(log, key, signature)
+    log.write_text("", encoding="utf-8")
+    with pytest.raises(ForensicError, match="digest"):
+        verify_custody_log_signature(log, key, signature)
+
+
+def test_cannot_sign_invalid_custody_log(tmp_path):
+    log = tmp_path / "custody.jsonl"
+    log.write_text("{broken}\n", encoding="utf-8")
+    key = tmp_path / "secret.key"
+    key.write_bytes(b"K" * 32)
+    signature = tmp_path / "custody.sig.json"
+    with pytest.raises(ForensicError, match="Invalid custody event JSON"):
+        sign_custody_log(log, key, signature)
+    assert not signature.exists()
