@@ -21,6 +21,7 @@ from cybersentinel_forensix.custody import (
     initialize_custody_log,
     verify_custody_log,
 )
+from cybersentinel_forensix.signatures import sign_manifest, verify_manifest_signature
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     timeline.add_argument("--format", choices=("json", "csv"), default="json")
     timeline.add_argument("--output", type=Path, help="Timeline output path.")
 
-    custody = commands.add_parser("custody", help="Manage a tamper-evident custody log.")
+    custody = commands.add_parser("custody", help="Manage custody logs and manifest signatures.")
     custody_commands = custody.add_subparsers(dest="custody_command", required=True)
 
     custody_init = custody_commands.add_parser("init", help="Create a new custody log.")
@@ -70,12 +71,27 @@ def build_parser() -> argparse.ArgumentParser:
         "verify", help="Verify the custody event hash chain."
     )
     custody_verify.add_argument("--log", type=Path, required=True, help="Custody JSONL log.")
+
+    custody_sign = custody_commands.add_parser(
+        "sign", help="Sign a manifest with a protected HMAC key."
+    )
+    custody_sign.add_argument("--manifest", type=Path, required=True, help="Evidence manifest.")
+    custody_sign.add_argument("--key", type=Path, required=True, help="Raw HMAC key file (32+ bytes).")
+    custody_sign.add_argument("--output", type=Path, required=True, help="New signature sidecar.")
+
+    custody_signature_verify = custody_commands.add_parser(
+        "verify-signature", help="Verify a manifest HMAC signature."
+    )
+    custody_signature_verify.add_argument("--manifest", type=Path, required=True)
+    custody_signature_verify.add_argument("--key", type=Path, required=True)
+    custody_signature_verify.add_argument("--signature", type=Path, required=True)
+
     return parser
 
 
 def _render_timeline(records: list[dict], output_format: str) -> str:
     if output_format == "json":
-        return json.dumps(records, indent=2, ensure_ascii=False) + "\n"
+        return json.dumps(records, indent=2, ensure_ascii=False) + "\\n"
     output = io.StringIO(newline="")
     fields = ("path", "mtime_utc", "ctime_utc", "size_bytes", "sha256", "detected_type")
     writer = csv.DictWriter(output, fieldnames=fields)
@@ -105,6 +121,21 @@ def main() -> int:
                     "event_hash": event["event_hash"],
                 }, indent=2) + "\\n")
                 return 0
+            if args.custody_command == "sign":
+                result = sign_manifest(args.manifest, args.key, args.output)
+                sys.stdout.write(json.dumps({
+                    "status": "signed",
+                    "algorithm": result["algorithm"],
+                    "manifest_sha256": result["manifest_sha256"],
+                    "signature_file": str(args.output),
+                }, indent=2) + "\\n")
+                return 0
+            if args.custody_command == "verify-signature":
+                result = verify_manifest_signature(
+                    args.manifest, args.key, args.signature
+                )
+                sys.stdout.write(json.dumps(result, indent=2) + "\\n")
+                return 0
             result = verify_custody_log(args.log)
             sys.stdout.write(json.dumps(result, indent=2) + "\\n")
             return 0
@@ -123,13 +154,13 @@ def main() -> int:
                 "manifest": str(args.output),
                 "files": len(manifest.files),
             }
-            rendered = json.dumps(result, indent=2) + "\n"
+            rendered = json.dumps(result, indent=2) + "\\n"
             sys.stdout.write(rendered)
             return 0
         manifest = load_manifest(args.manifest)
         if args.command == "verify":
             result = verify_case(args.target, manifest, exclude_path=args.manifest)
-            sys.stdout.write(json.dumps(result, indent=2) + "\n")
+            sys.stdout.write(json.dumps(result, indent=2) + "\\n")
             return 0 if result["status"] == "verified" else 1
         records = build_timeline(manifest)
         rendered = _render_timeline(records, args.format)
