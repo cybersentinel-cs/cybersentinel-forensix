@@ -111,7 +111,8 @@ def verify_manifest_signature(
         "schema_version", "algorithm", "manifest_sha256", "signature"
     }:
         raise ForensicError("Signature document has missing or unsupported fields.")
-    if type(document.get("schema_version")) is not int or document["schema_version"] != SCHEMA_VERSION:
+    schema_version = document.get("schema_version")
+    if type(schema_version) is not int or schema_version != SCHEMA_VERSION:
         raise ForensicError("Unsupported signature schema version.")
     if document.get("algorithm") != ALGORITHM:
         raise ForensicError("Unsupported signature algorithm.")
