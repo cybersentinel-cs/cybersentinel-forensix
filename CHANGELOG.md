@@ -5,6 +5,9 @@ All notable changes to CyberSentinel ForensiX are documented here.
 ## [Unreleased]
 
 ### Added
+- HMAC-SHA256 manifest signing and verification with externally managed key files.
+- Signature sidecars that bind the exact manifest bytes and refuse to overwrite existing outputs.
+- CLI commands for signing and verifying manifest signatures.
 - Hash-linked JSONL chain-of-custody event log with collection, transfer, examination, storage, and release actions.
 - Custody log initialization, append, and integrity verification CLI commands.
 - Validation for event sequence, case consistency, and SHA-256 hash-chain continuity.
