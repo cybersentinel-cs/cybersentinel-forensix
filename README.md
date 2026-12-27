@@ -12,6 +12,8 @@
 - Create a case manifest with case ID, operator, collection timestamp, and notes.
 - Verify evidence against a prior manifest.
 - Generate a chronological file timeline in JSON or CSV.
+- Maintain a JSONL chain-of-custody log with collection, transfer, examination, storage, and release events.
+- Verify event ordering and SHA-256 hash links to detect edits, deletions, and reordering.
 
 ## Installation
 
@@ -41,6 +43,15 @@ Verify a later copy:
 cs-forensix verify ./evidence --manifest case-manifest.json
 ```
 
+Manage a chain-of-custody log:
+
+```bash
+cs-forensix custody init --output custody.jsonl
+cs-forensix custody add --log custody.jsonl --case-id CASE-2026-001 --actor "Analyst" --action collection --item disk-01 --details '{"method":"read-only acquisition"}'
+cs-forensix custody add --log custody.jsonl --case-id CASE-2026-001 --actor "Analyst" --action storage --item disk-01 --details '{"location":"Evidence locker A"}'
+cs-forensix custody verify --log custody.jsonl
+```
+
 Generate a timeline:
 
 ```bash
@@ -53,7 +64,7 @@ cs-forensix timeline --manifest case-manifest.json --format csv --output timelin
 - It does not create bit-for-bit disk images, recover deleted data, parse file systems, or inspect memory.
 - Hashes support integrity comparison but do not establish provenance or authenticity.
 - Timestamps reflect file-system metadata and may be altered or interpreted differently across platforms.
-- A case manifest is not digitally signed. Protect it separately and document transfers and custody events using your organization's procedures.
+- A case manifest is not digitally signed. The separate custody log is hash-linked, not digitally signed or identity-authenticated; protect it with access controls and preserve an independent copy.
 - Signature identification is based on a small local magic-byte catalog and is not a malware verdict.
 
 Only collect evidence you are authorized to handle. Preserve originals, work from verified copies when possible, and document acquisition methods and custody.
