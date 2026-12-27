@@ -311,3 +311,26 @@ def test_case_manifest_uses_common_cybersentinel_envelope():
     assert payload["tool"] == "CyberSentinel ForensiX"
     assert payload["generated_at"]
     assert payload["collection_time"] == "2026-01-01T00:00:00+00:00"
+
+
+def test_case_manifest_normalizes_to_suite_integration_report(tmp_path):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "note.txt").write_text("evidence")
+    manifest = collect_case(root, "CASE-SUITE", "Analyst")
+    payload = manifest.to_integration_dict()
+    assert payload["schema_version"] == "1.0"
+    assert payload["report_type"] == "digital_forensics"
+    assert payload["case_id"] == "CASE-SUITE"
+    assert payload["summary"]["file_count"] == 1
+    assert payload["artifacts"][0]["reference"] == "note.txt"
+    assert "source_root" not in payload["data"]
+
+
+def test_integration_report_rejects_invalid_case_id(tmp_path):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    manifest = collect_case(root, "CASE-VALID", "Analyst")
+    manifest.case_id = " "
+    with pytest.raises(ValueError, match="Case ID"):
+        manifest.to_integration_dict()
