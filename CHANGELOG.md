@@ -2,6 +2,13 @@
 
 All notable changes to CyberSentinel ForensiX are documented here.
 
+## [Unreleased]
+
+### Added
+- Hash-linked JSONL chain-of-custody event log with collection, transfer, examination, storage, and release actions.
+- Custody log initialization, append, and integrity verification CLI commands.
+- Validation for event sequence, case consistency, and SHA-256 hash-chain continuity.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
