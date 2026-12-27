@@ -53,10 +53,31 @@ def test_signature_rejects_short_key(tmp_path):
     [
         [],
         {"schema_version": 1},
-        {"schema_version": True, "algorithm": "HMAC-SHA256", "manifest_sha256": "a" * 64, "signature": "b" * 64},
-        {"schema_version": 1, "algorithm": "unknown", "manifest_sha256": "a" * 64, "signature": "b" * 64},
-        {"schema_version": 1, "algorithm": "HMAC-SHA256", "manifest_sha256": "z" * 64, "signature": "b" * 64},
-        {"schema_version": 1, "algorithm": "HMAC-SHA256", "manifest_sha256": "a" * 64, "signature": "b" * 64, "extra": True},
+        {
+            "schema_version": True,
+            "algorithm": "HMAC-SHA256",
+            "manifest_sha256": "a" * 64,
+            "signature": "b" * 64,
+        },
+        {
+            "schema_version": 1,
+            "algorithm": "unknown",
+            "manifest_sha256": "a" * 64,
+            "signature": "b" * 64,
+        },
+        {
+            "schema_version": 1,
+            "algorithm": "HMAC-SHA256",
+            "manifest_sha256": "z" * 64,
+            "signature": "b" * 64,
+        },
+        {
+            "schema_version": 1,
+            "algorithm": "HMAC-SHA256",
+            "manifest_sha256": "a" * 64,
+            "signature": "b" * 64,
+            "extra": True,
+        },
     ],
 )
 def test_reject_malformed_signature_documents(tmp_path, document):
