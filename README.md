@@ -10,6 +10,7 @@
 - Identify common file signatures using a small local magic-byte catalog.
 - Skip symbolic links and exclude the output manifest from collection.
 - Create a case manifest with case ID, operator, collection timestamp, and notes.
+- Export an opt-in normalized suite integration report with evidence artifact references and hashes.
 - Verify evidence against a prior manifest.
 - Generate a chronological file timeline in JSON or CSV.
 - Maintain a JSONL chain-of-custody log with collection, transfer, examination, storage, and release events.
@@ -70,6 +71,10 @@ cs-forensix custody verify-signature --manifest case-manifest.json --key forensi
 ```
 
 The key file must contain at least 32 random bytes. Keep it separate from the evidence and signature files, restrict access, and maintain a protected backup. Never commit key material to GitHub. Transfer the key to verifiers through a separate trusted channel. Anyone who obtains the key can create valid HMACs. Key rotation and distribution are operational responsibilities; never commit key material to the repository.
+
+## Suite integration
+
+The optional `collect --integration-output` flag writes a normalized CyberSentinel report (schema 1.0) alongside the native case manifest. Evidence references are relative to the collected target, and the integration export omits the absolute source root. The native manifest format is unchanged. See the [suite integration contract](https://github.com/cybersentinel-cs/cybersentinel-loghunter/blob/main/docs/INTEGRATION_ARCHITECTURE.md) and [JSON Schema](https://github.com/cybersentinel-cs/cybersentinel-loghunter/blob/main/schemas/integration-report.schema.json).
 
 ## Security model and limitations
 
