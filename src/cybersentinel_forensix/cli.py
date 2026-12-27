@@ -21,7 +21,12 @@ from cybersentinel_forensix.custody import (
     initialize_custody_log,
     verify_custody_log,
 )
-from cybersentinel_forensix.signatures import sign_manifest, verify_manifest_signature
+from cybersentinel_forensix.signatures import (
+    sign_custody_log,
+    sign_manifest,
+    verify_custody_log_signature,
+    verify_manifest_signature,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -88,6 +93,22 @@ def build_parser() -> argparse.ArgumentParser:
     custody_signature_verify.add_argument("--key", type=Path, required=True)
     custody_signature_verify.add_argument("--signature", type=Path, required=True)
 
+    custody_log_sign = custody_commands.add_parser(
+        "sign-log", help="Sign exact custody-log bytes with a protected HMAC key."
+    )
+    custody_log_sign.add_argument("--log", type=Path, required=True, help="Custody JSONL log.")
+    custody_log_sign.add_argument("--key", type=Path, required=True, help="Raw HMAC key file.")
+    custody_log_sign.add_argument(
+        "--output", type=Path, required=True, help="New custody-log signature sidecar."
+    )
+
+    custody_log_verify = custody_commands.add_parser(
+        "verify-log-signature", help="Verify a custody-log HMAC signature."
+    )
+    custody_log_verify.add_argument("--log", type=Path, required=True)
+    custody_log_verify.add_argument("--key", type=Path, required=True)
+    custody_log_verify.add_argument("--signature", type=Path, required=True)
+
     return parser
 
 
@@ -122,6 +143,21 @@ def main() -> int:
                     "sequence": event["sequence"],
                     "event_hash": event["event_hash"],
                 }, indent=2) + "\n")
+                return 0
+            if args.custody_command == "sign-log":
+                result = sign_custody_log(args.log, args.key, args.output)
+                sys.stdout.write(json.dumps({
+                    "status": "signed",
+                    "algorithm": result["algorithm"],
+                    "custody_log_sha256": result["custody_log_sha256"],
+                    "signature_file": str(args.output),
+                }, indent=2) + "\\n")
+                return 0
+            if args.custody_command == "verify-log-signature":
+                result = verify_custody_log_signature(
+                    args.log, args.key, args.signature
+                )
+                sys.stdout.write(json.dumps(result, indent=2) + "\\n")
                 return 0
             if args.custody_command == "sign":
                 result = sign_manifest(args.manifest, args.key, args.output)
