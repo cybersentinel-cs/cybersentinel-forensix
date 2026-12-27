@@ -297,3 +297,16 @@ def test_collect_file_rejects_non_regular_path(tmp_path):
     directory.mkdir()
     with pytest.raises(ForensicError, match="Not a regular evidence file"):
         _collect_file(tmp_path, directory)
+
+
+def test_case_manifest_uses_common_cybersentinel_envelope():
+    from cybersentinel_forensix.models import CaseManifest
+
+    payload = CaseManifest(
+        case_id="CASE-1", operator="Analyst", source_root="/evidence",
+        collection_time="2026-01-01T00:00:00+00:00",
+    ).to_dict()
+    assert payload["report_schema_version"] == "1.0"
+    assert payload["report_type"] == "digital_forensics"
+    assert payload["tool"] == "CyberSentinel ForensiX"
+    assert payload["generated_at"] != payload["collection_time"] or payload["generated_at"]
