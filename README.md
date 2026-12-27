@@ -14,6 +14,8 @@
 - Generate a chronological file timeline in JSON or CSV.
 - Maintain a JSONL chain-of-custody log with collection, transfer, examination, storage, and release events.
 - Verify event ordering and SHA-256 hash links to detect edits, deletions, and reordering.
+- Sign exact manifest bytes with HMAC-SHA256 using an externally managed key file.
+- Verify signature sidecars and detect manifest changes or use of the wrong key.
 
 ## Installation
 
@@ -52,20 +54,28 @@ cs-forensix custody add --log custody.jsonl --case-id CASE-2026-001 --actor "Ana
 cs-forensix custody verify --log custody.jsonl
 ```
 
-Generate a timeline:
+Sign and verify a manifest:
 
 ```bash
-cs-forensix timeline --manifest case-manifest.json --format csv --output timeline.csv
+# Generate a key outside the evidence directory and protect it with OS access controls.
+python -c "import secrets; open('forensix-hmac.key', 'xb').write(secrets.token_bytes(32))"
+
+cs-forensix custody sign --manifest case-manifest.json --key forensix-hmac.key --output case-manifest.sig.json
+cs-forensix custody verify-signature --manifest case-manifest.json --key forensix-hmac.key --signature case-manifest.sig.json
 ```
 
-## Evidence-handling limitations
+The key file must contain at least 32 random bytes. Keep it separate from the evidence and signature files, restrict access, and maintain a protected backup. Anyone who obtains the key can create valid HMACs. Key rotation and distribution are operational responsibilities; never commit key material to the repository.
 
-- ForensiX is a triage and inventory utility, not a forensic acquisition imager.
-- It does not create bit-for-bit disk images, recover deleted data, parse file systems, or inspect memory.
-- Hashes support integrity comparison but do not establish provenance or authenticity.
+## Security model and limitations
+
+- HMAC-SHA256 is a keyed message authentication code, not an asymmetric digital signature. Verification requires the same secret key used for signing; it does not provide public verification or non-repudiation.
+- The signature covers the exact manifest bytes. Reformatting the JSON changes the digest and requires a new signature.
+- Signature sidecars are created without overwriting existing files and use restrictive permissions where supported.
+- Hashes and signatures support integrity checks but do not independently establish evidence provenance, acquisition authenticity, or legal admissibility.
+- The custody log is hash-linked, not digitally signed or identity-authenticated. Protect it with access controls and preserve an independent copy.
+- ForensiX is a triage and inventory utility, not a forensic acquisition imager. It does not create bit-for-bit disk images, recover deleted data, parse file systems, or inspect memory.
 - Timestamps reflect file-system metadata and may be altered or interpreted differently across platforms.
-- A case manifest is not digitally signed. The separate custody log is hash-linked, not digitally signed or identity-authenticated; protect it with access controls and preserve an independent copy.
-- Signature identification is based on a small local magic-byte catalog and is not a malware verdict.
+- Signature identification uses a small local magic-byte catalog and is not a malware verdict.
 
 Only collect evidence you are authorized to handle. Preserve originals, work from verified copies when possible, and document acquisition methods and custody.
 
