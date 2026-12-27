@@ -54,6 +54,12 @@ cs-forensix custody add --log custody.jsonl --case-id CASE-2026-001 --actor "Ana
 cs-forensix custody verify --log custody.jsonl
 ```
 
+Create a random 256-bit key file (keep it outside the repository and evidence directory):
+
+```bash
+python -c "import os, secrets; fd=os.open('forensix-hmac.key', os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600); os.write(fd, secrets.token_bytes(32)); os.close(fd)"
+```
+
 Sign and verify a manifest:
 
 ```bash
@@ -64,7 +70,7 @@ cs-forensix custody sign --manifest case-manifest.json --key forensix-hmac.key -
 cs-forensix custody verify-signature --manifest case-manifest.json --key forensix-hmac.key --signature case-manifest.sig.json
 ```
 
-The key file must contain at least 32 random bytes. Keep it separate from the evidence and signature files, restrict access, and maintain a protected backup. Anyone who obtains the key can create valid HMACs. Key rotation and distribution are operational responsibilities; never commit key material to the repository.
+The key file must contain at least 32 random bytes. Keep it separate from the evidence and signature files, restrict access, and maintain a protected backup. Never commit key material to GitHub. Transfer the key to verifiers through a separate trusted channel. Anyone who obtains the key can create valid HMACs. Key rotation and distribution are operational responsibilities; never commit key material to the repository.
 
 ## Security model and limitations
 
