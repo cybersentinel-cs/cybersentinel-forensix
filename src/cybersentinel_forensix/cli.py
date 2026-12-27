@@ -43,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--operator", required=True, help="Analyst or operator label.")
     collect.add_argument("--notes", default="", help="Optional collection notes.")
     collect.add_argument("--output", type=Path, required=True, help="Manifest output path.")
+    collect.add_argument(
+        "--integration-output",
+        type=Path,
+        help="Optional normalized CyberSentinel suite report output path.",
+    )
 
     verify = commands.add_parser("verify", help="Verify evidence against a case manifest.")
     verify.add_argument("target", type=Path, help="Evidence file or directory.")
@@ -186,6 +191,12 @@ def main() -> int:
                 exclude_path=args.output,
             )
             write_manifest(args.output, manifest)
+            if args.integration_output:
+                integration = manifest.to_integration_dict()
+                args.integration_output.write_text(
+                    json.dumps(integration, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
             result = {
                 "status": "collected",
                 "case_id": manifest.case_id,
