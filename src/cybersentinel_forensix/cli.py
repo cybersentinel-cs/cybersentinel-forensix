@@ -8,6 +8,11 @@ import sys
 from pathlib import Path
 
 from cybersentinel_forensix import __version__
+from cybersentinel_forensix.custody import (
+    append_custody_event,
+    initialize_custody_log,
+    verify_custody_log,
+)
 from cybersentinel_forensix.core import (
     ForensicError,
     build_timeline,
@@ -41,6 +46,30 @@ def build_parser() -> argparse.ArgumentParser:
     timeline.add_argument("--manifest", type=Path, required=True, help="Case manifest path.")
     timeline.add_argument("--format", choices=("json", "csv"), default="json")
     timeline.add_argument("--output", type=Path, help="Timeline output path.")
+
+    custody = commands.add_parser("custody", help="Manage a tamper-evident custody log.")
+    custody_commands = custody.add_subparsers(dest="custody_command", required=True)
+
+    custody_init = custody_commands.add_parser("init", help="Create a new custody log.")
+    custody_init.add_argument("--output", type=Path, required=True, help="New JSONL log path.")
+
+    custody_add = custody_commands.add_parser("add", help="Append a custody event.")
+    custody_add.add_argument("--log", type=Path, required=True, help="Custody JSONL log.")
+    custody_add.add_argument("--case-id", required=True, help="Case identifier.")
+    custody_add.add_argument("--actor", required=True, help="Person recording the event.")
+    custody_add.add_argument(
+        "--action", choices=("collection", "transfer", "examination", "storage", "release"),
+        required=True, help="Custody event type.",
+    )
+    custody_add.add_argument("--item", default="", help="Evidence item reference.")
+    custody_add.add_argument(
+        "--details", default="{}", help="Additional JSON object describing the event."
+    )
+
+    custody_verify = custody_commands.add_parser(
+        "verify", help="Verify the custody event hash chain."
+    )
+    custody_verify.add_argument("--log", type=Path, required=True, help="Custody JSONL log.")
     return parser
 
 
@@ -59,6 +88,25 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     try:
+        if args.command == "custody":
+            if args.custody_command == "init":
+                initialize_custody_log(args.output)
+                sys.stdout.write(json.dumps({"status": "initialized", "log": str(args.output)}) + "\\n")
+                return 0
+            if args.custody_command == "add":
+                details = json.loads(args.details)
+                event = append_custody_event(
+                    args.log, args.case_id, args.actor, args.action, args.item, details
+                )
+                sys.stdout.write(json.dumps({
+                    "status": "appended",
+                    "sequence": event["sequence"],
+                    "event_hash": event["event_hash"],
+                }, indent=2) + "\\n")
+                return 0
+            result = verify_custody_log(args.log)
+            sys.stdout.write(json.dumps(result, indent=2) + "\\n")
+            return 0
         if args.command == "collect":
             manifest = collect_case(
                 args.target,
@@ -89,7 +137,7 @@ def main() -> int:
         else:
             sys.stdout.write(rendered)
         return 0
-    except (ForensicError, OSError) as exc:
+    except (ForensicError, OSError, json.JSONDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
