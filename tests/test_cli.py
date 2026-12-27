@@ -134,3 +134,33 @@ def test_cli_direct_module_entrypoint(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exc_info:
         runpy.run_module("cybersentinel_forensix.cli", run_name="__main__")
     assert exc_info.value.code == 0
+
+
+def test_cli_sign_and_verify_manifest(monkeypatch, tmp_path, capsys):
+    manifest = tmp_path / "case.json"
+    manifest.write_text('{"case_id":"CASE-SIGN"}')
+    key = tmp_path / "hmac.key"
+    key.write_bytes(b"S" * 32)
+    signature = tmp_path / "case.sig.json"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "custody", "sign", "--manifest", str(manifest),
+            "--key", str(key), "--output", str(signature),
+        ],
+    )
+    assert main() == 0
+    signed_output = capsys.readouterr().out
+    assert signed_output.endswith("\\n")
+    assert json.loads(signed_output)["status"] == "signed"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-forensix", "custody", "verify-signature", "--manifest", str(manifest),
+            "--key", str(key), "--signature", str(signature),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "verified"
