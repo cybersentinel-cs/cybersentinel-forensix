@@ -151,7 +151,7 @@ def main() -> int:
                     "algorithm": result["algorithm"],
                     "custody_log_sha256": result["custody_log_sha256"],
                     "signature_file": str(args.output),
-                }, indent=2) + "\\n")
+                }, indent=2) + "\n")
                 return 0
             if args.custody_command == "verify-log-signature":
                 result = verify_custody_log_signature(
