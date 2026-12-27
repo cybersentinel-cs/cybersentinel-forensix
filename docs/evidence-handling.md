@@ -19,7 +19,11 @@ ForensiX records file metadata and SHA-256 hashes for authorized forensic triage
 
 ## Chain of custody
 
-The manifest records case ID, operator label, source root, collection timestamp, and notes. It is not digitally signed and does not replace a formal chain-of-custody log. Store the manifest separately, restrict write access, record transfers, and preserve the original acquisition context.
+Use `cs-forensix custody init --output custody.jsonl` to create a separate JSONL event log. Add events with `cs-forensix custody add` and one of these action types: `collection`, `transfer`, `examination`, `storage`, or `release`. Each event records a UTC timestamp, case ID, actor label, evidence item reference, optional JSON details, sequence number, previous-event hash, and its own SHA-256 event hash.
+
+Run `cs-forensix custody verify --log custody.jsonl` to validate the event sequence and hash chain. The verifier detects changes, missing events, and reordering when checked against the current chain. A hash chain does not authenticate the actor, prove that recorded events occurred, or prevent an attacker who can rewrite the entire log from recomputing every hash. Keep independent, access-controlled copies and use a trusted digital-signature or immutable-storage system when stronger assurance is required.
+
+The case manifest and custody log are separate artifacts. Preserve the original acquisition context, restrict write access, and follow your organization's evidence-handling procedures.
 
 ## Limitations
 
