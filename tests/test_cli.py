@@ -152,7 +152,7 @@ def test_cli_sign_and_verify_manifest(monkeypatch, tmp_path, capsys):
     )
     assert main() == 0
     signed_output = capsys.readouterr().out
-    assert signed_output.endswith("\\n")
+    assert signed_output.endswith("\n")
     assert json.loads(signed_output)["status"] == "signed"
 
     monkeypatch.setattr(
