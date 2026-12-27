@@ -145,3 +145,80 @@ def verify_manifest_signature(
     if not hmac.compare_digest(expected_signature, supplied_signature):
         raise ForensicError("Manifest signature verification failed.")
     return {"status": "verified", "algorithm": ALGORITHM, "manifest_sha256": actual_digest}
+
+
+
+def sign_custody_log(
+    log_path: str | Path, key_path: str | Path, signature_path: str | Path
+) -> dict[str, str | int]:
+    """Sign exact custody-log bytes and create a new JSON signature sidecar."""
+    log_bytes = _read_regular_file(log_path, "Custody log")
+    key = _load_key(key_path)
+    payload: dict[str, str | int] = {
+        "schema_version": SCHEMA_VERSION,
+        "algorithm": ALGORITHM,
+        "custody_log_sha256": hashlib.sha256(log_bytes).hexdigest(),
+    }
+    signature = hmac.new(key, _canonical_bytes(payload), hashlib.sha256).hexdigest()
+    document = {**payload, "signature": signature}
+    _write_new_file(
+        signature_path, _canonical_bytes(document) + b"\n", "Custody log signature"
+    )
+    return document
+
+
+def verify_custody_log_signature(
+    log_path: str | Path, key_path: str | Path, signature_path: str | Path
+) -> dict[str, str | bool]:
+    """Verify the HMAC sidecar and the exact bytes of a custody event log."""
+    log_bytes = _read_regular_file(log_path, "Custody log")
+    key = _load_key(key_path)
+    raw_signature = _read_regular_file(signature_path, "Signature file")
+    try:
+        document = json.loads(raw_signature)
+    except (json.JSONDecodeError, UnicodeError) as exc:
+        raise ForensicError("Signature file is not valid UTF-8 JSON.") from exc
+    if not isinstance(document, dict):
+        raise ForensicError("Signature document must be a JSON object.")
+    if set(document) != {
+        "schema_version", "algorithm", "custody_log_sha256", "signature"
+    }:
+        raise ForensicError("Signature document has missing or unsupported fields.")
+    schema_version = document.get("schema_version")
+    if type(schema_version) is not int or schema_version != SCHEMA_VERSION:
+        raise ForensicError("Unsupported signature schema version.")
+    if document.get("algorithm") != ALGORITHM:
+        raise ForensicError("Unsupported signature algorithm.")
+    supplied_digest = document.get("custody_log_sha256")
+    supplied_signature = document.get("signature")
+    if (
+        not isinstance(supplied_digest, str)
+        or len(supplied_digest) != 64
+        or not isinstance(supplied_signature, str)
+        or len(supplied_signature) != 64
+    ):
+        raise ForensicError("Signature document is missing valid digest or signature fields.")
+    try:
+        bytes.fromhex(supplied_digest)
+        bytes.fromhex(supplied_signature)
+    except ValueError as exc:
+        raise ForensicError("Signature digest and value must be hexadecimal.") from exc
+
+    actual_digest = hashlib.sha256(log_bytes).hexdigest()
+    if not hmac.compare_digest(actual_digest, supplied_digest):
+        raise ForensicError("Custody log digest does not match the signed log.")
+    payload = {
+        "schema_version": SCHEMA_VERSION,
+        "algorithm": ALGORITHM,
+        "custody_log_sha256": supplied_digest,
+    }
+    expected_signature = hmac.new(
+        key, _canonical_bytes(payload), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected_signature, supplied_signature):
+        raise ForensicError("Custody log signature verification failed.")
+    return {
+        "status": "verified",
+        "algorithm": ALGORITHM,
+        "custody_log_sha256": actual_digest,
+    }
