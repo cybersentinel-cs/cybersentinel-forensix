@@ -76,7 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
         "sign", help="Sign a manifest with a protected HMAC key."
     )
     custody_sign.add_argument("--manifest", type=Path, required=True, help="Evidence manifest.")
-    custody_sign.add_argument(\n        "--key", type=Path, required=True, help="Raw HMAC key file (32+ bytes)."\n    )
+    custody_sign.add_argument(
+        "--key", type=Path, required=True, help="Raw HMAC key file (32+ bytes)."
+    )
     custody_sign.add_argument("--output", type=Path, required=True, help="New signature sidecar.")
 
     custody_signature_verify = custody_commands.add_parser(
